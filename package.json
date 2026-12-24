@@ -1,0 +1,16 @@
+{
+  "name": "slowed-reverb",
+  "productName": "Slowed Reverb",
+  "version": "1.0.0",
+  "description": "Estudio Slowed + Reverb",
+  "author": "Slowed Reverb",
+  "main": "main.js",
+  "scripts": {"start": "electron .", "build": "electron-builder --win portable --publish never"},
+  "devDependencies": {"electron": "^38.0.0", "electron-builder": "^26.0.0"},
+  "build": {
+    "appId": "local.slowedreverb",
+    "files": ["index.html", "main.js", "lame.min.js"],
+    "win": {"signAndEditExecutable": false},
+    "portable": {"artifactName": "SlowedReverb.exe"}
+  }
+}
