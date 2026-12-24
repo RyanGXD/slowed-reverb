@@ -1,7 +1,7 @@
 {
   "name": "slowed-reverb",
   "productName": "Slowed Reverb",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Estudio Slowed + Reverb",
   "author": "Slowed Reverb",
   "main": "main.js",

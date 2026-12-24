@@ -41,6 +41,7 @@ input[type=range]{width:100%;accent-color:var(--ac)}
 <button id="stop" disabled>■ Parar</button>
 <button id="ab" disabled>Ouvir original</button>
 <label><input type="checkbox" id="loop"> Repetir</label>
+<label style="display:flex;gap:6px;align-items:center">🔊 Volume <input type="range" id="mon" min="0" max="100" value="50" style="width:130px"><output id="o_mon" style="min-width:4ch">50%</output></label>
 <span id="time" style="margin-left:auto">0:00 / 0:00</span>
 </div>
 </section>
@@ -82,7 +83,7 @@ const C=[
 ['end','Terminar em',0,100,0.5,100,'%',3],
 ['fin','Fade in',0,10,0.5,0,'s',3],
 ['fout','Fade out',0,15,0.5,3,'s',3],
-['vol','Volume',0,150,1,100,'%',3]];
+['vol','Volume do MP3',0,150,1,100,'%',3]];
 const v={};
 for(const [id,n,min,max,st,def,u,g] of C){
   $('g'+g).insertAdjacentHTML('beforeend',`<div class="ctl"><label for="${id}">${n}</label><input type="range" id="${id}" min="${min}" max="${max}" step="${st}" value="${def}"><output id="o_${id}"></output></div>`);
@@ -100,6 +101,11 @@ for(const n in P){const b=document.createElement('button');b.textContent=n;b.onc
 
 let ctx,buf,live,src,playing=false,pos=0,last=0,bypass=false,peaks=[],fileName='musica',timer,job=0;
 const rate=()=>bypass?1:v.speed/100;
+let monitor;
+const monGain=()=>Math.pow($('mon').value/100,2);
+function setMon(){$('o_mon').textContent=$('mon').value+'%';if(monitor)monitor.gain.value=monGain();try{localStorage.setItem('volume',$('mon').value)}catch(e){}}
+try{const s=localStorage.getItem('volume');if(s!==null)$('mon').value=s}catch(e){}
+$('mon').oninput=setMon;setMon();
 const range=()=>[buf.duration*v.start/100,buf.duration*v.end/100];
 
 function makeIR(c){
@@ -108,7 +114,7 @@ function makeIR(c){
     for(let i=0;i<n;i++){s=(s*16807)%2147483647;d[i]=(s/1073741823.5-1)*Math.pow(1-i/n,3)}}
   return ir;
 }
-function graph(c){
+function graph(c,out=c.destination){
   const g=k=>c.createGain(),f=(type,hz)=>{const x=c.createBiquadFilter();x.type=type;x.frequency.value=hz;return x};
   const n={in:g(),low:f('lowshelf',150),high:f('highshelf',4000),lp:f('lowpass',20000),dry:g(),pre:c.createDelay(1),conv:c.createConvolver(),damp:f('lowpass',6000),wet:g(),
     del:c.createDelay(2),fb:g(),esend:g(),sum:g(),panner:c.createStereoPanner(),lfo:c.createOscillator(),depth:g(),nz:c.createBufferSource(),nzg:g(),vol:g(),lim:c.createDynamicsCompressor(),fade:g()};
@@ -120,7 +126,7 @@ function graph(c){
   const len=c.sampleRate*4,nb=c.createBuffer(1,len,c.sampleRate),d=nb.getChannelData(0);
   for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*.12+(Math.random()<.00012?(Math.random()*2-1)*2:0);
   n.nz.buffer=nb;n.nz.loop=true;n.nz.connect(n.nzg).connect(n.vol);
-  n.sum.connect(n.panner).connect(n.vol).connect(n.lim).connect(n.fade).connect(c.destination);
+  n.sum.connect(n.panner).connect(n.vol).connect(n.lim).connect(n.fade).connect(out);
   n.lim.threshold.value=-3;n.lim.knee.value=0;n.lim.ratio.value=20;n.lim.attack.value=.003;n.lim.release.value=.2;
   n.conv.buffer=makeIR(c);apply(n);n.lfo.start();
   return n;
@@ -148,10 +154,12 @@ function halt(){if(src){src.onended=null;try{src.stop()}catch(e){}src.disconnect
   if(live){live.nz.stop();live.lfo.stop();live.fade.disconnect();live=null}playing=false}
 function play(){
   halt();ctx.resume();
+  if(!monitor){monitor=ctx.createGain();monitor.connect(ctx.destination)}
+  monitor.gain.value=monGain();
   const [a,b]=range();if(pos<a||pos>=b-.05)pos=a;
   src=ctx.createBufferSource();src.buffer=buf;src.playbackRate.value=rate();
-  if(bypass)src.connect(ctx.destination);
-  else{live=graph(ctx);live.nz.start();src.connect(live.in)}
+  if(bypass)src.connect(monitor);
+  else{live=graph(ctx,monitor);live.nz.start();src.connect(live.in)}
   src.start(0,pos);last=ctx.currentTime;playing=true;$('play').textContent='❚❚ Pausar';
 }
 function pause(){sync();halt();$('play').textContent='▶ Tocar'}
